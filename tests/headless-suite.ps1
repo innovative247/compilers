@@ -204,6 +204,9 @@ function Initialize-Suite {
         '-> ba_basic_users     &users&   Users table'
         '-> ba_options         &options& Options table'
         '-> w#work_tbl         &users&   Work table (# marker, SR 52910)'
+        '-> bcp_hard_tbl       sbnmaster   Hard-coded location'
+        '-> bcp_exact_tbl      sbnmaster.dbo.   Exact local location'
+        '-> bcp_remote_tbl     remote_srv.sbnmaster.dbo.   Remote location (bcp_data refuses it)'
     ) | Set-Content -Path (Join-Path $setup 'table_locations') -Encoding UTF8
 
     # actions / actions_dtl
@@ -3722,6 +3725,15 @@ function Test-BulkCopy {
         $combined = "$($r.StdOut)`n$($r.StdErr)"
         if ($combined -notmatch 'Cannot resolve table') { throw "expected the unresolved-table diagnostic. output: $combined" }
         if ($combined -notmatch '&no_such_table_xyz&') { throw "diagnostic should show the &token& form that was looked up. output: $combined" }
+    }
+    Test-Case 'bcp_data.error_remote_table' {
+        # bcp_remote_tbl sits at srv.db.dbo. in the scratch table_locations; bcp_data
+        # refuses it before connecting, since bulk copy only targets the local server.
+        $r = Invoke-Cli bcp_data 'bcp_remote_tbl' 'OUT' $script:TestProfile
+        if ($r.ExitCode -eq 0) { throw 'a table at a remote location must exit non-zero' }
+        $combined = "$($r.StdOut)`n$($r.StdErr)"
+        if ($combined -notmatch 'remote location') { throw "expected the remote-location diagnostic. output: $combined" }
+        if ($combined -notmatch 'local server only') { throw "diagnostic should say bulk copy runs against the local server only. output: $combined" }
     }
     Test-Case 'bcp_data.postgres_offline' {
         # POSTGRES profiles are accepted end-to-end: SqlExecutorFactory builds a

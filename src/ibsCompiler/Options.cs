@@ -155,22 +155,10 @@ namespace ibsCompiler
                 while ((line = source.ReadLine()) != null)
                 {
                     lineNo++;
-                    if (line.Trim().Length > 0 && line.Substring(0, 2).Trim() == "->")
-                    {
-                        var dbName = line.Substring(2, line.IndexOf("&") - 2).Trim();
-                        int iStart = 0;
-                        int i = line.IndexOf("&", iStart);
-                        iStart = i + 1;
-                        int j = line.IndexOf("&", iStart);
-                        var optValue = line.Substring(i, j - i + 1);
-                        var dbLocation = ReplaceWord(optValue);
-                        if (_profile.ServerType == SQLServerTypes.POSTGRES)
-                            _arrOptions.Add(("&" + dbName + "&").PadRight(40)
-                                + ibs_compiler_common.PgQualifiedName(dbLocation, dbName));
-                        else
-                            _arrOptions.Add(("&" + dbName + "&").PadRight(40) + dbLocation + ".." + dbName);
-                        _arrOptions.Add(("&db-" + dbName + "&").PadRight(40) + dbLocation);
-                    }
+                    if (!TableLocation.IsEntry(line)) continue;
+                    var loc = TableLocation.Parse(line, ReplaceWord, lineNo);
+                    _arrOptions.Add(("&" + loc.Table + "&").PadRight(40) + loc.QualifiedName(_profile.ServerType));
+                    _arrOptions.Add(("&db-" + loc.Table + "&").PadRight(40) + loc.Database);
                 }
             }
             catch (Exception)

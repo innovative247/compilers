@@ -121,10 +121,15 @@ bool RunTable(string table)
     // handed to the executor, which is what makes them work on all three
     // platforms (initial catalog on MSSQL/Sybase, search_path on POSTGRES).
     // The Unix scripts did exactly this: isqlline "truncate table $tbl" $db $sv.
-    var tableOnly = BareName(resolved);
-    var database = resolved.Contains("..")
-        ? resolved.Split(new[] { ".." }, 2, StringSplitOptions.None)[0]
-        : cmdvars.Database;
+    var (splitDb, tableOnly, remote) = TableLocation.SplitQualified(resolved);
+    if (remote)
+    {
+        ibs_compiler_common.WriteLine($"ERROR! Table '{table}' is at a remote location ({resolved}) — bulk copy runs against the local server only.", cmdvars.OutFile);
+        return false;
+    }
+    var database = splitDb ?? cmdvars.Database;
+    // Executors split on "..", so an exact location (db.dbo.table) goes out as db..table.
+    var bulkName = splitDb == null ? resolved : splitDb + ".." + tableOnly;
     var verb = direction == BcpDirection.IN ? "Import" : "Export";
     // Same shape as the Unix scripts: "<verb> of <TBL> from <source> to <target> <phase> at <time>".
     string StatusLine(string phase) => direction == BcpDirection.IN
@@ -169,7 +174,7 @@ bool RunTable(string table)
         ibs_compiler_common.WriteLine(mode, cmdvars.OutFile);
     }
 
-    var result = executor.BulkCopy(resolved, direction, dataFile,
+    var result = executor.BulkCopy(bulkName, direction, dataFile,
         fieldTerminator: cmdvars.FieldTerminator, batchSize: cmdvars.BatchSize);
     if (!result.Returncode)
     {

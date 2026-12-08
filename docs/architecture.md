@@ -250,6 +250,14 @@ that would surface as untracked noise in every `svn status`.
 - Contains the whole option hierarchy merged into one flat `token→value` list:
   `options.{platform}` + `options.{company}` + `options.{company}.{profile}` +
   `table_locations` (layered last, so table placeholders resolve to `db..table`).
+- `table_locations` entries are parsed only by `TableLocation` (`src/ibsCompiler/TableLocation.cs`),
+  shared by this merge, `compile_table_locations` and `bcp_data`. Location forms (SR 53845):
+  `&dbarc&` or `sbnarc` gives `sbnarc..table` (`sbnarc.table` on PostgreSQL); a location
+  ending in `.` (`sbnarc..`, `sbnarc.dbo.`, `srv.db.dbo.`) is exact, the table name appended
+  as written. `&db-table&` is the location less its owner part. A remote (server.db.owner)
+  location gets no `ibs..table_locations` row and `bcp_data` refuses it; `logical_db` is blank
+  unless the location is an option. A one-part exact location (`sbnarc.`) is a schema on
+  PostgreSQL and gets its row there, but is an owner on MSSQL/Sybase and gets no row.
 - Every compile path builds it with `forceRebuild: true`, so `compile_options` /
   `compile_table_locations` always re-merge from source.
 - 3.1.4 briefly stored the cache in `{SQL_SOURCE}/css/setup/temp`; `--rebuild` deletes that

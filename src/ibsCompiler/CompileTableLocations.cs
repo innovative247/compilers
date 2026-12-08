@@ -50,20 +50,14 @@ namespace ibsCompiler
             using (var dest = new StreamWriter(tempFile, false))
             {
                 string? line;
+                int lineNo = 0;
                 while ((line = source.ReadLine()) != null)
                 {
-                    if (line.Length > 2 && line.Substring(0, 2) == "->")
-                    {
-                        var tblName = line.Substring(2, line.IndexOf("&") - 2).Replace('\t', ' ').Trim();
-                        int iStart = 0;
-                        int i = line.IndexOf("&", iStart);
-                        iStart = i + 1;
-                        int j = line.IndexOf("&", iStart);
-                        var optName = line.Substring(i, j - i + 1);
-                        var dbName = myOptions.ReplaceWord(optName);
-                        var fullName = dbName + ".." + tblName;
-                        dest.WriteLine($"{tblName}\t{optName.Replace("&", "")}\t{dbName}\t{fullName}");
-                    }
+                    lineNo++;
+                    if (!TableLocation.IsEntry(line)) continue;
+                    var loc = TableLocation.Parse(line, myOptions.ReplaceWord, lineNo);
+                    if (loc.WritesRow(profile.ServerType))
+                        dest.WriteLine($"{loc.Table}\t{loc.LogicalDb}\t{loc.PhysicalDb}\t{loc.DbTable}");
                 }
             }
 

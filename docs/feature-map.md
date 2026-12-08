@@ -187,6 +187,7 @@ Interactive flow:
 | Prompt 2 = N | exit 0 | `--no-compile` | `set_table_locations.no_compile` | COVERED |
 | (n/a — flag only) | Clear + re-merge the resolved options cache (`%TEMP%/options.*.tmp`), print its path, exit 0. With `--compile` it runs first so the compile can'''t read a stale cache. | `--rebuild` (alias `--rebuild-cache`) | `set_table_locations.rebuild` / `.rebuild_then_compile` / `.rebuild_location` / `.shows_cache_path` | COVERED |
 | (error) | Source file missing → exit non-zero | (n/a) | `set_table_locations.error_source_missing` / `.error_profile_missing` | COVERED |
+| (compile) | Location as option, hard-coded name or exact (ends in `.`); remote exact location writes no row; an entry with no location fails naming the line (SR 53845) | (n/a) | `TableLocationParseTests.*` / `TableLocationMergeTests.*` | COVERED |
 
 ### `set_options` (alias `eopt`)
 
@@ -434,7 +435,7 @@ append by default, `-t` for the field terminator, datafile after the direction.
 | Field terminator other than tab — bcp's own flag, with its `\t` / `\n` / `\\` / `\0` escapes plus literal strings (`-t"\|"`, `-t,`) | `-t <field_terminator>` | `bcp_data.terminator_flag_usage`, `bcp_data.error_empty_terminator` | COVERED (offline: usage, accepted as attached or separate value, empty rejected) |
 | Data file named explicitly, native-bcp style: `<table> in\|out <datafile> <profile>` (omitted → `<table>.bcp` in the current directory) | (positional) | `bcp_data.datafile_positional`, `bcp_data.error_datafile_multiple_tables` | COVERED (offline: the named file is the one reported missing on IN) |
 | Data files are UTF-8 — written without BOM and LF-terminated on OUT, read BOM-tolerant on IN; on Sybase IN the server's charset is detected and logged (`server charset: cp850`) so the DATA_CHARSET reinterpretation is visible | (no flag) | — | SKIP (needs a live Sybase server; manual verification only) |
-| Resolve a bare table name through `table_locations` — a name without `..` is looked up as `&name&` against the merged option set, exactly like `set_profile --test --what options`; a name that already contains `..` is used as-is | (no flag) | `bcp_data.error_unresolved_table` (resolution engaged + the unresolved diagnostic; the resolved `db..table` actually reaching the server rides on `bcp_data.out`/`.in`) | COVERED |
+| Resolve a bare table name through `table_locations` — a name without `..` is looked up as `&name&` against the merged option set, exactly like `set_profile --test --what options`; a name that already contains `..` is used as-is | (no flag) | `bcp_data.error_unresolved_table` (resolution engaged + the unresolved diagnostic), `bcp_data.error_remote_table` (a remote `table_locations` location is refused before connecting; the resolved `db..table` actually reaching the server rides on `bcp_data.out`/`.in`) | COVERED |
 | Run against a POSTGRES profile | (platform comes from the profile) | `bcp_data.postgres_offline` | COVERED (arg/resolution level — no live Postgres in the suite) |
 | Capture the run log to a file | `-O <file>` (log/output capture, as in `isqlline` — **not** the data file) | — | COVERED (shared `-O` plumbing, `isqlline.outfile`) |
 | Credentials / platform override | `-U user` / `-P pass` / `-MSSQL` / `-SYBASE` / `-POSTGRES` | — | COVERED (shared `DefaultCommandVariables` plumbing) |
@@ -478,6 +479,9 @@ data file, third-to-last means the token between it and the profile is one.
   named positionally (checked before anything connects).
 - A bare name with no `table_locations` entry — reported as unresolved rather
   than sent to the server as a literal `&name&`.
+- A table at a remote `table_locations` location (`srv.db.dbo.`) — refused, bulk
+  copy runs against the local server only. An exact local location
+  (`db.dbo.`) is copied as `db..table`.
 - `truncate` (only with `--truncate`) / `BulkCopy` failure.
 
 **Atomicity notes:**

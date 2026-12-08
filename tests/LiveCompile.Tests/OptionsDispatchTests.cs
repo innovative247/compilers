@@ -10,6 +10,7 @@ internal sealed class RecordingDb : ISqlExecutor, ISqlRowReader
     public List<object?[]> Rows = new();
     public readonly List<string> Queries = new(), Executed = new(), BulkCopies = new();
     public Action<string>? OnExecute;
+    public Action<string, string>? OnBulkCopy;
 
     public List<object?[]> QueryRows(string sql, string database)
     {
@@ -25,6 +26,7 @@ internal sealed class RecordingDb : ISqlExecutor, ISqlRowReader
     public ExecReturn BulkCopy(string table, BcpDirection direction, string dataFile, string formatFile = "", string fieldTerminator = "\t", int batchSize = 0)
     {
         BulkCopies.Add(table);
+        OnBulkCopy?.Invoke(table, dataFile);
         return new ExecReturn { Returncode = true, Output = "" };
     }
     public void OpenConnection(string database) { }
